@@ -14,7 +14,9 @@ sample_size: örneklem büyüklüğü (int)
 Output: Seçilen örneklem listesi.
 """
 def simple_random_sampling(data: list, sample_size: int) -> list:
-    pass
+    if not data or sample_size <= 0:
+        return []
+    return random.sample(data, min(sample_size, len(data)))
 
 
 """
@@ -28,7 +30,10 @@ step: adım sayısı (int)
 Output: Seçilen örneklem listesi.
 """
 def systematic_sampling(data: list, step: int) -> list:
-    pass
+    if not data or step <= 0:
+        return []
+    start = random.randint(0, min(step, len(data)) - 1)
+    return data[start::step]
 
 
 """
@@ -47,7 +52,18 @@ Input:
 Output: Örneklem listesi.
 """
 def stratified_sampling(data: list, strata_key: callable, sample_size_per_stratum: int) -> list:
-    pass
+    if not data or sample_size_per_stratum <= 0:
+        return []
+
+    strata = defaultdict(list)
+    for item in data:
+        strata[strata_key(item)].append(item)
+
+    sample = []
+    for items in strata.values():
+        k = min(sample_size_per_stratum, len(items))
+        sample.extend(random.sample(items, k))
+    return sample
 
 
 """
@@ -65,7 +81,12 @@ Input:
 Output: Seçilen tüm elemanları içeren liste.
 """
 def cluster_sampling(clusters: dict, cluster_ids: list) -> list:
-   pass
+    sample = []
+    for cluster_id in cluster_ids:
+        if cluster_id in clusters:
+            sample.extend(clusters[cluster_id])
+    return sample
+
 
 """
 Açıklama: data listesinden, kolay erişilebilir ilk max_samples elemanı seçer.
@@ -78,7 +99,9 @@ Input:
 Output: Örneklem listesi.
 """
 def convenience_sampling(data: list, max_samples: int) -> list:
-    pass
+    if not data or max_samples <= 0:
+        return []
+    return data[:max_samples]
 
 
 """
@@ -90,7 +113,7 @@ Input:
 Output: Seçilen elemanların listesi.
 """
 def judgmental_sampling(data: list, judge_func: callable) -> list:
-    pass
+    return [item for item in data if judge_func(item)]
 
 
 """
@@ -109,7 +132,15 @@ Input:
 Output: Örneklem listesi.
 """
 def quota_sampling(data: list, strata_key: callable, quotas: dict) -> list:
-    pass
+    counts = defaultdict(int)
+    sample = []
+    for item in data:
+        stratum = strata_key(item)
+        limit = quotas.get(stratum, 0)
+        if limit > 0 and counts[stratum] < limit:
+            sample.append(item)
+            counts[stratum] += 1
+    return sample
 
 
 """
@@ -125,4 +156,27 @@ Output: Seçilen örneklem listesi.
 
 """
 def snowball_sampling(data: list, seed_ids: list, get_neighbors: callable, max_samples: int) -> list:
-    pass
+    if not data or not seed_ids or max_samples <= 0:
+        return []
+
+    if all(isinstance(item, dict) and "id" in item for item in data):
+        pool = {item["id"]: item for item in data}
+    else:
+        pool = {item: item for item in data}
+
+    visited = set()
+    queue = deque(seed_ids)
+    sample = []
+
+    while queue and len(sample) < max_samples:
+        current = queue.popleft()
+        if current in visited or current not in pool:
+            continue
+        visited.add(current)
+        sample.append(pool[current])
+
+        for neighbor in get_neighbors(current) or []:
+            if neighbor not in visited and neighbor in pool:
+                queue.append(neighbor)
+
+    return sample
